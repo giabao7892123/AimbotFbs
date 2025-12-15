@@ -1,0 +1,280 @@
+--==================================================
+-- UNIVERSAL FBS HUB | MOBILE CLEAN UI | INPUT SPEED
+--==================================================
+
+--================ SERVICES ========================
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local LP = Players.LocalPlayer
+
+local IsMobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
+
+--================ SETTINGS ========================
+local S = {
+	AimToggle = false,
+	AimHold = false,
+	AimPart = "Head",
+
+	ESPBox = false,
+	ESPName = false,
+	ESPDist = false,
+	TeamCheck = true,
+
+	WalkSpeed = 16,
+	InfJump = false,
+	NoClip = false,
+}
+
+--================ BASIC ===========================
+local function Alive(p)
+	return p.Character and p.Character:FindFirstChild("Humanoid")
+		and p.Character.Humanoid.Health > 0
+end
+
+--================ AIM =============================
+local function ClosestTarget()
+	local best,dist=nil,200
+	for _,p in ipairs(Players:GetPlayers()) do
+		if p~=LP and Alive(p) then
+			if S.TeamCheck and p.Team==LP.Team then continue end
+			local part=p.Character:FindFirstChild(S.AimPart)
+			if part then
+				local pos,on=Camera:WorldToViewportPoint(part.Position)
+				if on then
+					local m=(Vector2.new(pos.X,pos.Y)-Camera.ViewportSize/2).Magnitude
+					if m<dist then dist=m best=part end
+				end
+			end
+		end
+	end
+	return best
+end
+
+RunService.RenderStepped:Connect(function()
+	if (IsMobile and S.AimHold) or S.AimToggle then
+		local t=ClosestTarget()
+		if t then
+			Camera.CFrame=CFrame.new(Camera.CFrame.Position,t.Position)
+		end
+	end
+end)
+
+--================ PLAYER ==========================
+RunService.Stepped:Connect(function()
+	local c=LP.Character
+	if c and c:FindFirstChild("Humanoid") then
+		c.Humanoid.WalkSpeed=S.WalkSpeed
+	end
+end)
+
+UIS.JumpRequest:Connect(function()
+	if S.InfJump and LP.Character then
+		LP.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+RunService.Stepped:Connect(function()
+	if S.NoClip and LP.Character then
+		for _,v in ipairs(LP.Character:GetDescendants()) do
+			if v:IsA("BasePart") then v.CanCollide=false end
+		end
+	end
+end)
+
+--================ GUI =============================
+local Gui=Instance.new("ScreenGui",LP.PlayerGui)
+Gui.ResetOnSpawn=false
+
+local Main=Instance.new("Frame",Gui)
+Main.Size=UDim2.fromScale(0.5,0.65)
+Main.Position=UDim2.fromScale(0.25,0.18)
+Main.BackgroundColor3=Color3.fromRGB(30,30,30)
+Main.Visible=true
+Instance.new("UICorner",Main).CornerRadius=UDim.new(0,18)
+
+--================ TAB BAR =========================
+local Tabs={"AIM","ESP","PLAYER","MISC"}
+local Pages={}
+local TabBar=Instance.new("Frame",Main)
+TabBar.Size=UDim2.new(1,0,0,45)
+TabBar.BackgroundTransparency=1
+
+local function Switch(tab)
+	for k,v in pairs(Pages) do
+		v.Visible=(k==tab)
+	end
+end
+
+for i,name in ipairs(Tabs) do
+	local b=Instance.new("TextButton",TabBar)
+	b.Size=UDim2.new(1/#Tabs,0,1,0)
+	b.Position=UDim2.new((i-1)/#Tabs,0,0,0)
+	b.Text=name
+	b.TextScaled=true
+	b.BackgroundColor3=Color3.fromRGB(50,50,50)
+	b.TextColor3=Color3.new(1,1,1)
+	b.BorderSizePixel=0
+	Instance.new("UICorner",b).CornerRadius=UDim.new(0,10)
+
+	local p=Instance.new("Frame",Main)
+	p.Size=UDim2.new(1,-20,1,-65)
+	p.Position=UDim2.new(0,10,0,55)
+	p.Visible=false
+	p.BackgroundTransparency=1
+	Pages[name]=p
+
+	b.MouseButton1Click:Connect(function()
+		Switch(name)
+	end)
+end
+
+Switch("AIM")
+
+--================ UI BUILD ========================
+local function Toggle(parent,y,text,cb)
+	local b=Instance.new("TextButton",parent)
+	b.Size=UDim2.new(1,0,0,40)
+	b.Position=UDim2.new(0,0,0,y)
+	b.Text=text
+	b.TextScaled=true
+	b.BackgroundColor3=Color3.fromRGB(70,70,70)
+	b.TextColor3=Color3.new(1,1,1)
+	b.BorderSizePixel=0
+	Instance.new("UICorner",b).CornerRadius=UDim.new(0,12)
+
+	local state=false
+	b.MouseButton1Click:Connect(function()
+		state=not state
+		b.BackgroundColor3=state and Color3.fromRGB(0,160,80) or Color3.fromRGB(70,70,70)
+		cb(state)
+	end)
+end
+
+local function SpeedInput(parent,y)
+	local box=Instance.new("TextBox",parent)
+	box.Size=UDim2.new(1,0,0,40)
+	box.Position=UDim2.new(0,0,0,y)
+	box.PlaceholderText="Enter WalkSpeed (16-200)"
+	box.Text=""
+	box.TextScaled=true
+	box.BackgroundColor3=Color3.fromRGB(60,60,60)
+	box.TextColor3=Color3.new(1,1,1)
+	box.BorderSizePixel=0
+	Instance.new("UICorner",box).CornerRadius=UDim.new(0,12)
+
+	box.FocusLost:Connect(function()
+		local n=tonumber(box.Text)
+		if n then
+			S.WalkSpeed=math.clamp(n,16,200)
+			box.Text="Speed set: "..S.WalkSpeed
+		else
+			box.Text="Invalid"
+		end
+	end)
+end
+
+--================ AIM TAB =========================
+Toggle(Pages.AIM,0,"Aim Toggle (PC)",function(v) S.AimToggle=v end)
+Toggle(Pages.AIM,50,"Aim Part (Head / Body)",function()
+	S.AimPart=S.AimPart=="Head" and "HumanoidRootPart" or "Head"
+end)
+
+--================ ESP TAB =========================
+Toggle(Pages.ESP,0,"ESP Box",function(v) S.ESPBox=v end)
+Toggle(Pages.ESP,50,"ESP Name",function(v) S.ESPName=v end)
+Toggle(Pages.ESP,100,"ESP Distance",function(v) S.ESPDist=v end)
+
+--================ PLAYER TAB ======================
+SpeedInput(Pages.PLAYER,0)
+Toggle(Pages.PLAYER,50,"NoClip",function(v) S.NoClip=v end)
+Toggle(Pages.PLAYER,100,"Infinite Jump",function(v) S.InfJump=v end)
+
+--================ MISC TAB ========================
+Toggle(Pages.MISC,0,"Team Check",function(v) S.TeamCheck=v end)
+
+--================ MOBILE AIM HOLD =================
+if IsMobile then
+	local AimBtn=Instance.new("TextButton",Gui)
+	AimBtn.Size=UDim2.fromScale(0.22,0.14)
+	AimBtn.Position=UDim2.fromScale(0.72,0.65)
+	AimBtn.Text="AIM"
+	AimBtn.TextScaled=true
+	AimBtn.BackgroundColor3=Color3.fromRGB(180,0,0)
+	AimBtn.TextColor3=Color3.new(1,1,1)
+	Instance.new("UICorner",AimBtn).CornerRadius=UDim.new(1,0)
+
+	AimBtn.InputBegan:Connect(function(i)
+		if i.UserInputType==Enum.UserInputType.Touch then
+			S.AimHold=true
+		end
+	end)
+	AimBtn.InputEnded:Connect(function(i)
+		if i.UserInputType==Enum.UserInputType.Touch then
+			S.AimHold=false
+		end
+	end)
+end
+--================ MENU TOGGLE CIRCLE ==============
+--================ FIXED MENU TOGGLE CIRCLE =========
+local TweenService = game:GetService("TweenService")
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Parent = Gui
+ToggleBtn.Size = UDim2.fromOffset(72,72)
+ToggleBtn.Position = UDim2.fromScale(0.03,0.45)
+ToggleBtn.Text = "≡"
+ToggleBtn.TextScaled = true
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(20,20,20)
+ToggleBtn.TextColor3 = Color3.new(1,1,1)
+ToggleBtn.BorderSizePixel = 0
+ToggleBtn.AutoButtonColor = false
+ToggleBtn.ZIndex = 1000
+ToggleBtn.Visible = true
+ToggleBtn.Active = true
+ToggleBtn.Selectable = true
+
+local c = Instance.new("UICorner", ToggleBtn)
+c.CornerRadius = UDim.new(1,0)
+
+-- hiệu ứng
+local function tween(obj, props, t)
+	TweenService:Create(
+		obj,
+		TweenInfo.new(t or 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		props
+	):Play()
+end
+
+local opened = false
+
+ToggleBtn.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.Touch
+		or i.UserInputType == Enum.UserInputType.MouseButton1 then
+		tween(ToggleBtn, {Size = UDim2.fromOffset(64,64)}, 0.08)
+	end
+end)
+
+ToggleBtn.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.Touch
+		or i.UserInputType == Enum.UserInputType.MouseButton1 then
+		tween(ToggleBtn, {Size = UDim2.fromOffset(72,72)}, 0.08)
+
+		opened = not opened
+		if opened then
+			Main.Visible = true
+			Main.BackgroundTransparency = 1
+			tween(Main, {BackgroundTransparency = 0}, 0.15)
+		else
+			tween(Main, {BackgroundTransparency = 1}, 0.12)
+			task.delay(0.12, function()
+				Main.Visible = false
+			end)
+		end
+	end
+end)
+
+
+print("✅ GiaBaoHub")
